@@ -231,6 +231,10 @@ h2 .k{-webkit-text-stroke:1.4px currentColor;paint-order:stroke fill}
 .vacaciones .btn{display:inline-block;margin-top:22px;text-decoration:none}
 @media(max-width:560px){.vacaciones{padding:36px 26px 40px}}
 .ronda.resaltada{outline:4px solid var(--dorado);outline-offset:6px;transition:outline-color .6s}
+.form .cupon{margin-top:14px}
+.form .cupon-fila{display:flex;gap:8px;align-items:stretch}
+.form .cupon-fila input{flex:1;min-width:0;letter-spacing:.08em}
+.form .cupon-fila button{white-space:nowrap;border:2px solid currentColor;border-radius:2px;background:transparent;color:inherit;padding:0 16px;font-family:Archivo,system-ui,sans-serif;font-weight:800;font-size:14px;letter-spacing:.04em;text-transform:uppercase;text-decoration:none;cursor:pointer}
 </style>
 </head>
 <body>
@@ -402,6 +406,7 @@ function abrir(id){
     ${on?`<label class="check"><input type="checkbox" name="grabacion"> Acepto que la ronda se grabe para mostrar cómo funciona. Si no lo marcás, participás con la cámara apagada y no usamos tu imagen ni tu voz.</label>
     <p class="nota">Necesitás tu mazo a mano. Cada una saca sus cartas y yo las voy ubicando en la mesa compartida, para que todas las vean. Te conviene conectarte desde una compu o tablet, así las cartas se ven grandes. El día antes te llega el link de la videollamada.</p>`:""}
     ${r.cobro==="sena"?`<p class="nota">Para reservar tu lugar dejás una seña de ${esc(r.monto)}${r.pago?" con Mercado Pago: al enviar el formulario te mostramos el link":"; te mandamos cómo pagarla"}. El resto se abona en el lugar. Si no tenés mazo, te prestamos uno.</p>`:r.cobro==="total"?`<p class="nota" id="notapago">La ronda cuesta ${esc(r.monto)}${r.pago_usd?` (o ${esc(r.monto_usd)} desde otro país)`:""} y se paga al inscribirte: al enviar el formulario te mostramos ${r.pago_usd?"cómo pagar con Mercado Pago o PayPal":"el link de Mercado Pago"}. Tu lugar queda confirmado cuando se acredita el pago.</p>`:""}
+    ${r.cobro==="total"?`<div class="cupon" id="cuponbox"><label for="cupon">¿Tenés un cupón de descuento?</label><div class="cupon-fila"><input id="cupon" name="cupon" type="text" autocomplete="off" placeholder="Código" oninput="this.value=this.value.toUpperCase();cuponOk=null;$('#cupmsg').textContent=''"><button type="button" class="cerrar" onclick="aplicarCupon()">Aplicar</button></div><p class="nota" id="cupmsg" aria-live="polite"></p></div>`:""}
     <p class="error" id="err" role="alert"></p>
     <div class="acciones"><button type="button" class="cerrar" onclick="$('#dlg').close()">Cancelar</button><button class="btn" id="enviar">${txtBoton(r,false)}</button></div>
   </form>`;
@@ -412,6 +417,20 @@ function abrir(id){
 
 function txtBoton(r,conmesa){return (r.pago&&r.cobro&&!conmesa)?(r.cobro==="sena"?"Seguir al pago de la seña":"Seguir al pago"):"Anotarme"}
 function actualizarBoton(){const r=window._r,c=$("#f").elements.conmesa.checked;$("#enviar").textContent=txtBoton(r,c);const n=$("#notapago");if(n)n.style.display=c?"none":""}
+/* cupón de descuento: lo consulta antes de enviar y cambia el precio que se muestra */
+let cuponOk=null;
+async function aplicarCupon(){
+  const r=window._r, inp=$("#cupon"), msg=$("#cupmsg"), k=inp.value.trim();
+  if(!k){msg.textContent="Escribí el código del cupón.";return}
+  msg.textContent="Revisando…";
+  try{
+    const resp=await fetch(SCRIPT_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({accion:"cupon",ronda:r.id,cupon:k})});
+    const res=await resp.json();
+    if(!res.ok){cuponOk=null;msg.textContent=res.msg||"Ese cupón no sirve para esta ronda.";return}
+    cuponOk=res; msg.innerHTML="<b>Cupón aplicado:</b> la ronda te queda en "+esc(res.monto)+".";
+    const n=$("#notapago"); if(n)n.innerHTML="Con el cupón "+esc(res.codigo)+", la ronda te queda en <b>"+esc(res.monto)+"</b> y se paga al inscribirte con Mercado Pago. Tu lugar queda confirmado cuando se acredita el pago.";
+  }catch(e){msg.textContent="No pudimos revisar el cupón. Probá de nuevo en un rato."}
+}
 async function enviar(r){
   const f=$("#f"), err=$("#err"), b=$("#enviar");
   const v=n=>f.elements[n]&&f.elements[n].value.trim();
@@ -423,19 +442,22 @@ async function enviar(r){
   const datos={ronda:r.id,tipo:r.tipo,fecha:r.fecha,hora:r.hora,fin:r.fin||"",lugar:r.lugar,precio:r.precio,pago:cobra?r.pago:"",cobro:cobra?r.cobro:"",monto:cobra?r.monto:"",conmesa:conmesa?"sí":"",nivel:v("nivel"),tz:TZ,pais:EN_AR?"AR":"exterior",pago_usd:cobra?(r.pago_usd||""):"",monto_usd:cobra?(r.monto_usd||""):"",cupos:r.cupos,
     sinmazo:f.elements.sinmazo.checked?"sí":"",
     nombre:v("nombre"),email:v("email"),whatsapp:v("whatsapp"),
-    grabacion:r.tipo==="online"?(f.elements.grabacion.checked?"sí":"no, cámara apagada"):""};
+    grabacion:r.tipo==="online"?(f.elements.grabacion.checked?"sí":"no, cámara apagada"):"",
+    cupon:cobra&&f.elements.cupon?f.elements.cupon.value.trim():""};
   let res={ok:true};
   try{
     if(!SCRIPT_URL) throw new Error("sin-script");
     const resp=await fetch(SCRIPT_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(datos)});
     res=await resp.json();
   }catch(e){res={ok:false,msg:e.message==="sin-script"?"La inscripción todavía no está conectada.":"No se pudo enviar. Probá de nuevo en un rato."}}
+  if(!res.ok&&res.cupon&&$("#cupmsg")){$("#cupmsg").textContent=res.msg}
   if(!res.ok){err.textContent=res.msg||"No se pudo enviar.";evento("error",{ronda:r.id,detalle:err.textContent});b.disabled=false;b.textContent=txtBoton(r,conmesa);if(res.lleno){ocupados[r.id]=r.cupos;render()}return}
   evento("enviado",{ronda:r.id});
   ocupados[r.id]=(ocupados[r.id]||0)+1; render();
+  if(res.cupon){r=Object.assign({},r,{monto:res.monto,usd:0,monto_usd:""})}
   const afuera=!!(r.usd&&!EN_AR);
   const pg=res.pagar||{};
-  const botones=res.cobra&&pg.mp?(r.usd&&pg.pp
+  const botones=res.cobra&&pg.mp?(r.usd&&pg.pp&&!res.cupon
       ?(afuera?`<a class="btn pagar" href="${esc(pg.pp)}">Pagar ${esc(r.monto_usd)} con PayPal</a><p style="font-size:14px">¿Estás en Argentina? <a href="${esc(pg.mp)}" style="color:inherit">Pagá ${esc(r.monto)} con Mercado Pago</a>.</p>`
               :`<a class="btn pagar" href="${esc(pg.mp)}">Pagar ${esc(r.monto)} con Mercado Pago</a><p style="font-size:14px">¿Estás en otro país? <a href="${esc(pg.pp)}" style="color:inherit">Pagá ${esc(r.monto_usd)} con PayPal</a>.</p>`)
       :`<a class="btn pagar" href="${esc(pg.mp)}">Pagar ${r.cobro==="sena"?"la seña de ":""}${esc(r.monto)}</a>`):"";
