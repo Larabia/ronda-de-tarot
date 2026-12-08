@@ -390,7 +390,7 @@ function render(){
         ${r.tipo==="online"?`<li>Necesitás tu mazo a mano. ¿No tenés y no sabés cuál comprar? <a href="${WA_MAZO}" target="_blank" rel="noopener" style="color:inherit">Escribinos y te ayudamos a elegir</a>.</li>`:""}
         </ul>
         ${!aCargo(r).length&&r.a_cargo?`<p>A cargo: ${esc(r.a_cargo)}</p>`:""}
-        <p class="cupos">${lleno?"Sin lugares":(SCRIPT_URL?libres+(libres===1?" lugar disponible":" lugares disponibles"):r.cupos+" lugares")}</p></div>
+        <p class="cupos">${lleno?"Sin lugares":"Cupos limitados"}</p></div>
       <div class="accion"><button class="btn" ${lleno?"disabled":""} onclick="abrir('${r.id}')">${lleno?"Completa":"Anotarme"}</button>${aCargo(r).length?`<button type="button" class="acargo" onclick="quienes('${r.id}')">¿Quién está a cargo<br>de esta ronda?</button>`:""}</div>
     </article>`}).join("");
 }
