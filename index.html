@@ -430,6 +430,7 @@ function irARonda(fecha){
   return false;
 }
 function abrir(id){
+  window._notaOriginal=null;
   const r=RONDAS.find(x=>x.id===id); const on=r.tipo==="online";
   evento("anotarme",{ronda:id});
   if(window.px)px("ViewContent",{content_name:"Ronda "+(RONDAS.find(x=>x.id===id)||{}).fecha,content_ids:[id],content_type:"product"});
@@ -449,7 +450,7 @@ function abrir(id){
     ${on?`<label class="check"><input type="checkbox" name="grabacion"> Acepto que la ronda se grabe para mostrar cómo funciona. Si no lo marcás, participás con la cámara apagada y no usamos tu imagen ni tu voz.</label>
     <p class="nota">Necesitás tu mazo a mano. Cada una saca sus cartas y yo las voy ubicando en la mesa compartida, para que todas las vean. Te conviene conectarte desde una compu o tablet, así las cartas se ven grandes. El día antes te llega el link de la videollamada.</p>`:""}
     ${r.cobro==="sena"?`<p class="nota">Para reservar tu lugar dejás una seña de ${esc(r.monto)}${r.pago?" con Mercado Pago: al enviar el formulario te mostramos el link":"; te mandamos cómo pagarla"}. El resto se abona en el lugar. Si no tenés mazo, te prestamos uno.</p>`:r.cobro==="total"?`<p class="nota" id="notapago">La ronda cuesta ${esc(r.monto)}${r.pago_usd?` (o ${esc(r.monto_usd)} desde otro país)`:""} y se paga al inscribirte: al enviar el formulario te mostramos ${r.pago_usd?"cómo pagar con Mercado Pago o PayPal":"el link de Mercado Pago"}. Tu lugar queda confirmado cuando se acredita el pago.</p>`:""}
-    ${r.cobro==="total"?`<div class="cupon" id="cuponbox"><label for="cupon">¿Tenés un cupón de descuento?</label><div class="cupon-fila"><input id="cupon" name="cupon" type="text" autocomplete="off" placeholder="Código" oninput="this.value=this.value.toUpperCase();cuponOk=null;$('#cupmsg').textContent='';const pf=$('#precioform');if(pf)pf.textContent=window._r.precio"><button type="button" class="cerrar" onclick="aplicarCupon()">Aplicar</button></div><p class="nota" id="cupmsg" aria-live="polite"></p></div>`:""}
+    ${r.cobro==="total"?`<div class="cupon" id="cuponbox"><label for="cupon">¿Tenés un cupón de descuento?</label><div class="cupon-fila"><input id="cupon" name="cupon" type="text" autocomplete="off" placeholder="Código" oninput="this.value=this.value.toUpperCase();cuponOk=null;$('#cupmsg').textContent='';sacarCupon(window._r)"><button type="button" class="cerrar" onclick="aplicarCupon()">Aplicar</button></div><p class="nota" id="cupmsg" aria-live="polite"></p></div>`:""}
     <p class="error" id="err" role="alert"></p>
     <div class="acciones"><button type="button" class="cerrar" onclick="$('#dlg').close()">Cancelar</button><button class="btn" id="enviar">${txtBoton(r,false)}</button></div>
   </form>`;
@@ -462,20 +463,31 @@ function txtBoton(r,conmesa){return (r.pago&&r.cobro&&!conmesa)?(r.cobro==="sena
 function actualizarBoton(){const r=window._r,c=$("#f").elements.conmesa.checked;$("#enviar").textContent=txtBoton(r,c);const n=$("#notapago");if(n)n.style.display=c?"none":""}
 /* cupón de descuento: lo consulta antes de enviar y cambia el precio que se muestra */
 let cuponOk=null;
+function mostrarCupon(r,codigo,monto){
+  $("#cupmsg").innerHTML="<b>Cupón aplicado:</b> la ronda te queda en "+esc(monto)+".";
+  const pf=$("#precioform");
+  if(pf){const t=esc(r.precio), m=/\$\s?[\d.,]+/.exec(t);
+    pf.innerHTML=m?t.slice(0,m.index)+"<s>"+m[0]+"</s> <b>"+esc(monto)+"</b>"+t.slice(m.index+m[0].length):"<s>"+t+"</s> <b>"+esc(monto)+"</b>"}
+  const n=$("#notapago"); if(n)n.innerHTML="Con el cupón "+esc(codigo)+", la ronda te queda en <b>"+esc(monto)+"</b> y se paga al inscribirte con Mercado Pago. Tu lugar queda confirmado cuando se acredita el pago.";
+}
+function sacarCupon(r){
+  const pf=$("#precioform"); if(pf)pf.textContent=r.precio;
+  const n=$("#notapago"); if(n&&window._notaOriginal)n.innerHTML=window._notaOriginal;
+}
 async function aplicarCupon(){
-  const r=window._r, inp=$("#cupon"), msg=$("#cupmsg"), k=inp.value.trim();
+  const r=window._r, inp=$("#cupon"), msg=$("#cupmsg"), k=inp.value.trim().toUpperCase();
   if(!k){msg.textContent="Escribí el código del cupón.";return}
-  msg.textContent="Revisando…";
+  const n=$("#notapago"); if(n&&!window._notaOriginal)window._notaOriginal=n.innerHTML;
+  // el cupón de la promo se muestra al instante; el script de Google lo confirma por detrás (tarda varios segundos)
+  const promo=PROMO&&k===PROMO.cupon&&r.fecha===PROMO.fecha&&new Date()<PROMO.hasta;
+  if(promo)mostrarCupon(r,PROMO.cupon,PROMO.ahora); else msg.textContent="Revisando…";
   try{
     const resp=await fetch(SCRIPT_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({accion:"cupon",ronda:r.id,cupon:k})});
     const res=await resp.json();
-    if(!res.ok){cuponOk=null;msg.textContent=res.msg||"Ese cupón no sirve para esta ronda.";return}
-    cuponOk=res; msg.innerHTML="<b>Cupón aplicado:</b> la ronda te queda en "+esc(res.monto)+".";
-    const pf=$("#precioform");
-    if(pf){const t=esc(r.precio), m=/\$\s?[\d.,]+/.exec(t);
-      pf.innerHTML=m?t.slice(0,m.index)+"<s>"+m[0]+"</s> <b>"+esc(res.monto)+"</b>"+t.slice(m.index+m[0].length):"<s>"+t+"</s> <b>"+esc(res.monto)+"</b>"}
-    const n=$("#notapago"); if(n)n.innerHTML="Con el cupón "+esc(res.codigo)+", la ronda te queda en <b>"+esc(res.monto)+"</b> y se paga al inscribirte con Mercado Pago. Tu lugar queda confirmado cuando se acredita el pago.";
-  }catch(e){msg.textContent="No pudimos revisar el cupón. Probá de nuevo en un rato."}
+    if($("#cupon")!==inp||inp.value.trim().toUpperCase()!==k)return;   // cambiaron el código o cerraron el formulario
+    if(!res.ok){cuponOk=null;sacarCupon(r);msg.textContent=res.msg||"Ese cupón no sirve para esta ronda.";return}
+    cuponOk=res; mostrarCupon(r,res.codigo,res.monto);
+  }catch(e){if(!promo)msg.textContent="No pudimos revisar el cupón. Probá de nuevo en un rato."}
 }
 async function enviar(r){
   const f=$("#f"), err=$("#err"), b=$("#enviar");
@@ -536,7 +548,8 @@ async function cargarRondas(){
   const vivo=fetch(SCRIPT_URL).then(r=>r.json());   // el script de Google tarda: se pide ya, en paralelo
   let previo=null, mostrado=false;
   try{previo=JSON.parse(localStorage.getItem("ronda-datos")||"null")}catch(e){}
-  if(previo&&Array.isArray(previo.rondas)){aplicar(previo);if(previo.ocupados)ocupados=previo.ocupados;render();mostrado=true}
+  if(previo&&Array.isArray(previo.rondas)){aplicar(previo);if(previo.ocupados)ocupados=previo.ocupados;render();mostrado=true;
+    if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",abrirDesdeEnlace,{once:true});else setTimeout(abrirDesdeEnlace,0)}
   else{
     try{
       const c=await fetch("rondas.json",{cache:"no-cache"}).then(r=>r.json());
