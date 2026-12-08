@@ -11,7 +11,7 @@
 <meta property="og:title" content="Ronda de Tarot">
 <meta property="og:description" content="Vos le leés a alguien y alguien te lee a vos. Rondas presenciales y online.">
 <meta property="og:image" content="https://rondadetarot.com/ronda-cabecera.jpg">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://script.google.com"><link rel="preconnect" href="https://script.googleusercontent.com" crossorigin><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;700;800;900&family=Kalam:wght@300&family=Special+Elite&display=swap" rel="stylesheet">
 <style>
 :root{
@@ -235,6 +235,11 @@ h2 .k{-webkit-text-stroke:1.4px currentColor;paint-order:stroke fill}
 .vacaciones .codigo{display:inline-block;border:2px dashed currentColor;padding:2px 10px;margin-left:4px;letter-spacing:.12em}
 .vacaciones .promo-mas{font-size:14px;margin-top:12px;text-transform:none;letter-spacing:.02em}
 .vacaciones .promo-mas a{color:inherit}
+/* La sombra de los papeles va en una capa aparte (::before). Con filter:drop-shadow sobre el elemento
+   con texto, Chrome en celulares a veces no pintaba el texto (papeles y cintas vacíos). */
+.papel,.lista li,.principios li,.bios .bio,.vacaciones{filter:none!important;isolation:isolate}
+.lista li,.bios .bio{position:relative}
+.papel::before,.lista li::before,.principios li::before,.bios .bio::before,.vacaciones::before{content:"";position:absolute;inset:0;z-index:-1;background:inherit;filter:drop-shadow(4px 8px 14px rgba(20,10,60,.25));pointer-events:none}
 .ronda .promo{display:inline-block;margin-top:8px;background:var(--marino);color:var(--papel);padding:5px 10px;font-weight:800;font-size:14px}
 @media(max-width:560px){.vacaciones{padding:36px 26px 40px}}
 .ronda.resaltada{outline:4px solid var(--dorado);outline-offset:6px;transition:outline-color .6s}
@@ -378,7 +383,6 @@ function render(){
         <p class="meta">${esc(r.hora)}${r.fin?" a "+esc(r.fin):""} hs.${r.tipo==="online"?" de Argentina":""} · ${mesa(esc(r.lugar))}</p>
         ${r.tipo==="online"&&horaLocal(r)?`<p class="meta"><b>${horaLocal(r)} hs. en tu horario${diaLocalDistinto(r)?" (otro día)":""}</b></p>`:""}
         <p>${mesa(esc(r.precio))}</p>
-        ${PROMO&&r.fecha===PROMO.fecha&&new Date()<PROMO.hasta?`<p class="promo">Con el cupón ${PROMO.cupon}: ${PROMO.ahora} (en vez de ${PROMO.antes})</p>`:""}
         <ul class="notas">
         <li>¿Nunca tiraste las cartas? Venite igual: no hace falta saber de tarot, te guiamos paso a paso.</li>
         ${r.tipo==="presencial"?`<li>Si no tenés mazo, te prestamos uno.</li>`:""}
@@ -433,7 +437,7 @@ function abrir(id){
   const box=$("#formbox"); box.className="form "+r.tipo;
   box.innerHTML=`<form id="f" novalidate>
     <div class="tit-form"><span class="circulo" aria-hidden="true"></span><h3>Ronda de Tarot ${on?"online":"presencial"}</h3></div>
-    <p class="meta">${DIAS[d.getDay()]} ${d.getDate()} de ${MESES[d.getMonth()]} · ${esc(r.hora)} hs. · ${esc(r.precio)}</p>
+    <p class="meta">${DIAS[d.getDay()]} ${d.getDate()} de ${MESES[d.getMonth()]} · ${esc(r.hora)} hs. · <span id="precioform">${esc(r.precio)}</span></p>
     <label for="nombre">Nombre</label><input id="nombre" name="nombre" type="text" autocomplete="name" required>
     <label for="email">Mail</label><input id="email" name="email" type="email" autocomplete="email" required>
     <label for="whatsapp">WhatsApp</label><input id="whatsapp" name="whatsapp" type="tel" autocomplete="tel" placeholder="+54 9 ..." required>
@@ -445,7 +449,7 @@ function abrir(id){
     ${on?`<label class="check"><input type="checkbox" name="grabacion"> Acepto que la ronda se grabe para mostrar cómo funciona. Si no lo marcás, participás con la cámara apagada y no usamos tu imagen ni tu voz.</label>
     <p class="nota">Necesitás tu mazo a mano. Cada una saca sus cartas y yo las voy ubicando en la mesa compartida, para que todas las vean. Te conviene conectarte desde una compu o tablet, así las cartas se ven grandes. El día antes te llega el link de la videollamada.</p>`:""}
     ${r.cobro==="sena"?`<p class="nota">Para reservar tu lugar dejás una seña de ${esc(r.monto)}${r.pago?" con Mercado Pago: al enviar el formulario te mostramos el link":"; te mandamos cómo pagarla"}. El resto se abona en el lugar. Si no tenés mazo, te prestamos uno.</p>`:r.cobro==="total"?`<p class="nota" id="notapago">La ronda cuesta ${esc(r.monto)}${r.pago_usd?` (o ${esc(r.monto_usd)} desde otro país)`:""} y se paga al inscribirte: al enviar el formulario te mostramos ${r.pago_usd?"cómo pagar con Mercado Pago o PayPal":"el link de Mercado Pago"}. Tu lugar queda confirmado cuando se acredita el pago.</p>`:""}
-    ${r.cobro==="total"?`<div class="cupon" id="cuponbox"><label for="cupon">¿Tenés un cupón de descuento?</label><div class="cupon-fila"><input id="cupon" name="cupon" type="text" autocomplete="off" placeholder="Código" oninput="this.value=this.value.toUpperCase();cuponOk=null;$('#cupmsg').textContent=''"><button type="button" class="cerrar" onclick="aplicarCupon()">Aplicar</button></div><p class="nota" id="cupmsg" aria-live="polite"></p></div>`:""}
+    ${r.cobro==="total"?`<div class="cupon" id="cuponbox"><label for="cupon">¿Tenés un cupón de descuento?</label><div class="cupon-fila"><input id="cupon" name="cupon" type="text" autocomplete="off" placeholder="Código" oninput="this.value=this.value.toUpperCase();cuponOk=null;$('#cupmsg').textContent='';const pf=$('#precioform');if(pf)pf.textContent=window._r.precio"><button type="button" class="cerrar" onclick="aplicarCupon()">Aplicar</button></div><p class="nota" id="cupmsg" aria-live="polite"></p></div>`:""}
     <p class="error" id="err" role="alert"></p>
     <div class="acciones"><button type="button" class="cerrar" onclick="$('#dlg').close()">Cancelar</button><button class="btn" id="enviar">${txtBoton(r,false)}</button></div>
   </form>`;
@@ -467,6 +471,9 @@ async function aplicarCupon(){
     const res=await resp.json();
     if(!res.ok){cuponOk=null;msg.textContent=res.msg||"Ese cupón no sirve para esta ronda.";return}
     cuponOk=res; msg.innerHTML="<b>Cupón aplicado:</b> la ronda te queda en "+esc(res.monto)+".";
+    const pf=$("#precioform");
+    if(pf){const t=esc(r.precio), m=/\$\s?[\d.,]+/.exec(t);
+      pf.innerHTML=m?t.slice(0,m.index)+"<s>"+m[0]+"</s> <b>"+esc(res.monto)+"</b>"+t.slice(m.index+m[0].length):"<s>"+t+"</s> <b>"+esc(res.monto)+"</b>"}
     const n=$("#notapago"); if(n)n.innerHTML="Con el cupón "+esc(res.codigo)+", la ronda te queda en <b>"+esc(res.monto)+"</b> y se paga al inscribirte con Mercado Pago. Tu lugar queda confirmado cuando se acredita el pago.";
   }catch(e){msg.textContent="No pudimos revisar el cupón. Probá de nuevo en un rato."}
 }
@@ -526,22 +533,27 @@ function aplicar(d){
   if(Array.isArray(d.tarotistas)&&d.tarotistas.length){const t={};d.tarotistas.forEach(x=>{t[x.usuario]=x});TAROTISTAS=t}
 }
 async function cargarRondas(){
-  let previo=null;
+  const vivo=fetch(SCRIPT_URL).then(r=>r.json());   // el script de Google tarda: se pide ya, en paralelo
+  let previo=null, mostrado=false;
   try{previo=JSON.parse(localStorage.getItem("ronda-datos")||"null")}catch(e){}
-  if(previo&&Array.isArray(previo.rondas)){aplicar(previo);render()}
+  if(previo&&Array.isArray(previo.rondas)){aplicar(previo);if(previo.ocupados)ocupados=previo.ocupados;render();mostrado=true}
+  else{
+    try{
+      const c=await fetch("rondas.json",{cache:"no-cache"}).then(r=>r.json());
+      const d=Array.isArray(c)?{rondas:c}:c;
+      if(Array.isArray(d.rondas)){aplicar(d);ocupados=d.ocupados||{};render();renderTarotistas();abrirDesdeEnlace();mostrado=true}
+    }catch(e){}
+  }
   try{
-    const r=await fetch(SCRIPT_URL); const d=await r.json();
-    ocupados=d.ocupados||{};
+    const d=await vivo;
     if(Array.isArray(d.rondas)){
-      aplicar(d); render(); abrirDesdeEnlace();
-      try{localStorage.setItem("ronda-datos",JSON.stringify({rondas:d.rondas,tarotistas:d.tarotistas||[]}))}catch(e){}
+      ocupados=d.ocupados||{};
+      aplicar(d); render(); renderTarotistas(); abrirDesdeEnlace();
+      try{localStorage.setItem("ronda-datos",JSON.stringify({rondas:d.rondas,tarotistas:d.tarotistas||[],ocupados:ocupados}))}catch(e){}
       return;
     }
   }catch(e){}
-  // respaldo: rondas.json
-  if(previo&&Array.isArray(previo.rondas)){render();abrirDesdeEnlace();return}
-  try{ const r=await fetch("rondas.json",{cache:"no-store"}); RONDAS=await r.json(); render(); }
-  catch(e){ $("#cal").innerHTML='<p class="vacio">No pudimos cargar el calendario. Recargá la página.</p>' }
+  if(!mostrado)$("#cal").innerHTML='<p class="vacio">No pudimos cargar el calendario. Recargá la página.</p>';
 }
 cargarRondas();
 function renderTarotistas(){const g=document.getElementById("tarot-grid");if(!g)return;g.innerHTML=Object.entries(TAROTISTAS).map(([h,t])=>`<div class="bio">${fotoHTML(t)}<div><h4>${esc(t.nombre)}</h4><a class="ig" href="https://instagram.com/${h}" target="_blank" rel="noopener">@${h}</a><p class="letra letra-${t.letra||''}">${esc(t.bio)}</p></div></div>`).join("")}
