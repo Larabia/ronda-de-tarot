@@ -33,6 +33,16 @@ a{color:inherit}
 <img class="carta" src="/the-round.png" alt="Carta de la Ronda de Tarot" width="454" height="741">
 <div class="papel" id="caja" role="status" aria-live="polite"><div class="k">Pago</div><h1 class="puntos">Un momento</h1></div>
 <script>
+/* ---------- Píxel de Meta (anuncios): mide visitas, inscripciones y pagos ---------- */
+const PIXEL_ID="1195646263127994";
+(function(){
+  let yo=false;try{yo=localStorage.getItem("ronda-yo")==="1"}catch(e){}
+  if(!PIXEL_ID||yo){window.px=function(){};return}
+  !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version="2.0";n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,"script","https://connect.facebook.net/en_US/fbevents.js");
+  fbq("init",PIXEL_ID);fbq("track","PageView");
+  window.px=function(ev,datos,opc){try{fbq("track",ev,datos||{},opc||{})}catch(e){}};
+})();
+function pesos(m){const n=Number(String(m||"").replace(/[^\d]/g,""));return isFinite(n)?n:0}
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyVMU9harMPmKlwl0jIS37taNIWohfFyhH2oEfR2FHpBBTQ0Z6Hi_RTmFST3qjGdQln/exec";
 const WA = "https://wa.me/5491131042216";
 const q = new URLSearchParams(location.search);
@@ -50,6 +60,13 @@ async function revisarVuelta(intento) {
   try { res = await llamar({ accion: "estado", id, orden: q.get("token") || "" }); } catch (e) { res = { ok: false }; }
   if (!res.ok) { mostrar("Pago", "No pudimos revisar el pago", `<p>${esc(res.msg || "Probá recargar la página en un rato.")}</p>${ayuda}`); return; }
   if (res.pagado) {
+    try {
+      const k = "ronda-pago-" + id, d = JSON.parse(localStorage.getItem(k) || "null");
+      if (!localStorage.getItem(k + "-medido")) {
+        px("Purchase", { content_name: "Ronda " + ((d && d.fecha) || ""), content_ids: [(d && d.ronda) || ""], value: (d && d.monto) || 0, currency: "ARS" }, { eventID: "compra-" + id });
+        localStorage.setItem(k + "-medido", "1");
+      }
+    } catch (e) {}
     mostrar(res.cobro === "sena" ? "Seña recibida" : "Pago recibido", `¡Listo, ${res.nombre}! Tu lugar está confirmado.`,
       `<p>Te mandamos un mail con la confirmación.${res.tipo === "online" ? " El día antes te llega el link de la videollamada." : " El día antes te escribimos para recordártelo."}</p><a class="btn" href="/">Volver a la Ronda</a>`);
     return;

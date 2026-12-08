@@ -228,7 +228,14 @@ h2 .k{-webkit-text-stroke:1.4px currentColor;paint-order:stroke fill}
 .vacaciones p{font-family:'Special Elite',monospace;font-weight:400;font-size:clamp(18px,2.4vw,23px);line-height:1.4;letter-spacing:.04em;text-transform:uppercase}
 .vacaciones .grande{font-family:Archivo,system-ui,sans-serif;font-weight:900;font-size:clamp(28px,4.6vw,44px);line-height:1.05;letter-spacing:-.02em;margin-top:8px}
 .vacaciones .k{display:block;font-family:Karumbi,cursive;font-size:clamp(34px,5.4vw,52px);line-height:1;letter-spacing:.02em;color:#8e4a5c;margin-top:10px;text-transform:uppercase}
-.vacaciones .btn{display:inline-block;margin-top:22px;text-decoration:none}
+.vacaciones .btn{display:inline-block;margin-top:18px;text-decoration:none}
+.vacaciones .promo-precio{font-family:Archivo,system-ui,sans-serif;font-weight:900;font-size:clamp(30px,5vw,44px);letter-spacing:-.02em;margin-top:18px;text-transform:none}
+.vacaciones .promo-precio s{font-weight:700;font-size:.55em;opacity:.6;margin-right:6px}
+.vacaciones .promo-cupon{font-size:clamp(15px,2vw,18px);margin-top:4px}
+.vacaciones .codigo{display:inline-block;border:2px dashed currentColor;padding:2px 10px;margin-left:4px;letter-spacing:.12em}
+.vacaciones .promo-mas{font-size:14px;margin-top:12px;text-transform:none;letter-spacing:.02em}
+.vacaciones .promo-mas a{color:inherit}
+.ronda .promo{display:inline-block;margin-top:8px;background:var(--marino);color:var(--papel);padding:5px 10px;font-weight:800;font-size:14px}
 @media(max-width:560px){.vacaciones{padding:36px 26px 40px}}
 .ronda.resaltada{outline:4px solid var(--dorado);outline-offset:6px;transition:outline-color .6s}
 .form .cupon{margin-top:14px}
@@ -260,7 +267,10 @@ h2 .k{-webkit-text-stroke:1.4px currentColor;paint-order:stroke fill}
     <p>Domingo 13 de diciembre</p>
     <p class="grande">¡Evento súper especial!</p>
     <p class="k">Ronda de Tarot presencial en CABA</p>
-    <a class="btn" href="#calendario" onclick="return irARonda('2026-12-13')">Más info e inscripción</a>
+    <p class="promo-precio"><s>$45.000</s> <b>$35.000</b></p>
+    <p class="promo-cupon">con el cupón <span class="codigo">CABA35</span></p>
+    <a class="btn" href="?ronda=2026-12-13&amp;cupon=CABA35" onclick="return inscribirConPromo()">Inscribirme con descuento</a>
+    <p class="promo-mas"><a href="#calendario" onclick="return irARonda('2026-12-13')">Ver los detalles de la ronda</a></p>
   </section>
   <script>if(new Date()>=new Date("2026-12-14T00:00:00-03:00"))document.getElementById("vacaciones").remove()</script>
 
@@ -368,7 +378,9 @@ function render(){
         <p class="meta">${esc(r.hora)}${r.fin?" a "+esc(r.fin):""} hs.${r.tipo==="online"?" de Argentina":""} · ${mesa(esc(r.lugar))}</p>
         ${r.tipo==="online"&&horaLocal(r)?`<p class="meta"><b>${horaLocal(r)} hs. en tu horario${diaLocalDistinto(r)?" (otro día)":""}</b></p>`:""}
         <p>${mesa(esc(r.precio))}</p>
+        ${PROMO&&r.fecha===PROMO.fecha&&new Date()<PROMO.hasta?`<p class="promo">Con el cupón ${PROMO.cupon}: ${PROMO.ahora} (en vez de ${PROMO.antes})</p>`:""}
         <ul class="notas">
+        <li>¿Nunca tiraste las cartas? Venite igual: no hace falta saber de tarot, te guiamos paso a paso.</li>
         ${r.tipo==="presencial"?`<li>Si no tenés mazo, te prestamos uno.</li>`:""}
         ${r.cobro==="sena"?`<li>Para inscribirte dejás una seña de ${esc(r.monto)}; el resto se abona en el lugar.</li>`:r.cobro==="total"?`<li>Se paga al inscribirte${r.pago_usd?`: en pesos con Mercado Pago o, desde otro país, ${esc(r.monto_usd)} con PayPal`:""}.</li>`:""}
         ${r.tipo==="online"?`<li>Necesitás tu mazo a mano. ¿No tenés y no sabés cuál comprar? <a href="${WA_MAZO}" target="_blank" rel="noopener" style="color:inherit">Escribinos y te ayudamos a elegir</a>.</li>`:""}
@@ -379,6 +391,32 @@ function render(){
     </article>`}).join("");
 }
 
+/* promoción de la ronda del 13/12 (cartel, tarjeta y enlace para anuncios) */
+const PROMO={fecha:"2026-12-13",cupon:"CABA35",antes:"$45.000",ahora:"$35.000",hasta:new Date("2026-12-14T00:00:00-03:00")};
+function inscribirConPromo(){
+  const r=RONDAS.find(x=>x.fecha===PROMO.fecha);
+  if(!r)return irARonda(PROMO.fecha);
+  abrirConCupon(r,PROMO.cupon);
+  return false;
+}
+function abrirConCupon(r,cupon){
+  abrir(r.id);
+  const inp=$("#cupon");
+  if(cupon&&inp){inp.value=String(cupon).toUpperCase().slice(0,30);aplicarCupon()}
+}
+/* rondadetarot.com/?ronda=2026-12-13&cupon=CABA35 abre la inscripción de esa ronda (para los links de los anuncios) */
+let enlaceUsado=false;
+function abrirDesdeEnlace(){
+  if(enlaceUsado)return;
+  let q;try{q=new URLSearchParams(location.search)}catch(e){return}
+  const f=q.get("ronda");if(!f)return;
+  const r=RONDAS.find(x=>x.fecha===f||x.id===f);if(!r)return;
+  if(new Date(r.fecha+"T23:59:00-03:00")<new Date())return;
+  const libres=r.cupos-(ocupados[r.id]||0);
+  enlaceUsado=true;
+  if(libres<=0){irARonda(r.fecha);return}
+  abrirConCupon(r,q.get("cupon"));
+}
 /* lleva a la ronda de una fecha (desde el cartel) y la resalta */
 function irARonda(fecha){
   const sec=document.getElementById("calendario"); if(sec.classList.contains("plegada")){const b=sec.querySelector(".plegar"); if(b)plegar(b)}
@@ -390,6 +428,7 @@ function irARonda(fecha){
 function abrir(id){
   const r=RONDAS.find(x=>x.id===id); const on=r.tipo==="online";
   evento("anotarme",{ronda:id});
+  if(window.px)px("ViewContent",{content_name:"Ronda "+(RONDAS.find(x=>x.id===id)||{}).fecha,content_ids:[id],content_type:"product"});
   const d=new Date(r.fecha+"T12:00:00-03:00");
   const box=$("#formbox"); box.className="form "+r.tipo;
   box.innerHTML=`<form id="f" novalidate>
@@ -453,6 +492,9 @@ async function enviar(r){
   if(!res.ok&&res.cupon&&$("#cupmsg")){$("#cupmsg").textContent=res.msg}
   if(!res.ok){err.textContent=res.msg||"No se pudo enviar.";evento("error",{ronda:r.id,detalle:err.textContent});b.disabled=false;b.textContent=txtBoton(r,conmesa);if(res.lleno){ocupados[r.id]=r.cupos;render()}return}
   evento("enviado",{ronda:r.id});
+  window._monto=res.cobra?(res.monto||r.monto):"";
+  if(window.px)px("Lead",{content_name:"Ronda "+r.fecha,content_ids:[r.id],value:res.cobra?pesos(res.monto||r.monto):0,currency:"ARS"},{eventID:"lead-"+res.id});
+  try{if(res.cobra)localStorage.setItem("ronda-pago-"+res.id,JSON.stringify({ronda:r.id,fecha:r.fecha,monto:pesos(res.monto||r.monto)}))}catch(e){}
   ocupados[r.id]=(ocupados[r.id]||0)+1; render();
   if(res.cupon){r=Object.assign({},r,{monto:res.monto,usd:0,monto_usd:""})}
   const afuera=!!(r.usd&&!EN_AR);
@@ -491,13 +533,13 @@ async function cargarRondas(){
     const r=await fetch(SCRIPT_URL); const d=await r.json();
     ocupados=d.ocupados||{};
     if(Array.isArray(d.rondas)){
-      aplicar(d); render();
+      aplicar(d); render(); abrirDesdeEnlace();
       try{localStorage.setItem("ronda-datos",JSON.stringify({rondas:d.rondas,tarotistas:d.tarotistas||[]}))}catch(e){}
       return;
     }
   }catch(e){}
   // respaldo: rondas.json
-  if(previo&&Array.isArray(previo.rondas)){render();return}
+  if(previo&&Array.isArray(previo.rondas)){render();abrirDesdeEnlace();return}
   try{ const r=await fetch("rondas.json",{cache:"no-store"}); RONDAS=await r.json(); render(); }
   catch(e){ $("#cal").innerHTML='<p class="vacio">No pudimos cargar el calendario. Recargá la página.</p>' }
 }
@@ -515,7 +557,17 @@ function evento(ev,x){
   x=x||{};
   try{fetch(SCRIPT_URL,{method:"POST",mode:"no-cors",keepalive:true,headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({accion:"evento",evento:ev,ses:SESION,ronda:x.ronda||"",origen:ORIGEN,disp:DISP,detalle:x.detalle||""})}).catch(()=>{})}catch(e){}
 }
-document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest("a.pagar");if(a)evento("pagar",{ronda:(window._r||{}).id})});
+/* ---------- Píxel de Meta (anuncios): mide visitas, inscripciones y pagos ---------- */
+const PIXEL_ID="1195646263127994";
+(function(){
+  let yo=false;try{yo=localStorage.getItem("ronda-yo")==="1"}catch(e){}
+  if(!PIXEL_ID||yo){window.px=function(){};return}
+  !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version="2.0";n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,"script","https://connect.facebook.net/en_US/fbevents.js");
+  fbq("init",PIXEL_ID);fbq("track","PageView");
+  window.px=function(ev,datos,opc){try{fbq("track",ev,datos||{},opc||{})}catch(e){}};
+})();
+function pesos(m){const n=Number(String(m||"").replace(/[^\d]/g,""));return isFinite(n)?n:0}
+document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest("a.pagar");if(a){evento("pagar",{ronda:(window._r||{}).id});const r=window._r||{};px("InitiateCheckout",{content_name:"Ronda "+(r.fecha||""),content_ids:[r.id||""],value:pesos(window._monto||r.monto),currency:"ARS"})}});
 evento("visita");
 </script>
 <script>
